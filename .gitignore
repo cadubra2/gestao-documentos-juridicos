@@ -1,0 +1,11 @@
+venv/
+__pycache__/
+*.pyc
+.env
+dados/documentos.db
+dados/01_Caixa_de_Entrada/
+dados/02_Pendentes/
+dados/03_Concluidos/
+*.log
+stdout.txt
+stderr.txt

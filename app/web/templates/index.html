@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestão de Documentos Jurídicos</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+               background: #f0f2f5; color: #1a1a2e; min-height: 100vh; }
+        .container { max-width: 1200px; margin: 0 auto; padding: 2rem; }
+        .header { margin-bottom: 2rem; }
+        .header h1 { font-size: 1.6rem; color: #1a1a2e; display: flex;
+                     align-items: center; gap: 0.75rem; }
+        .header h1 svg { width: 32px; height: 32px; }
+        .header p { color: #6c757d; font-size: 0.9rem; margin-top: 0.25rem; }
+        .tabs { display: flex; gap: 0.5rem; margin-bottom: 1.5rem; }
+        .tab { padding: 0.7rem 1.5rem; border: none; background: #fff;
+               border-radius: 10px; font-size: 0.9rem; font-weight: 500;
+               cursor: pointer; color: #6c757d; box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+               transition: all 0.2s; display: flex; align-items: center; gap: 0.5rem; }
+        .tab:hover { color: #4361ee; box-shadow: 0 2px 8px rgba(67,97,238,0.12); }
+        .tab.active { background: #4361ee; color: #fff; box-shadow: 0 4px 12px rgba(67,97,238,0.25); }
+        .tab .count { background: rgba(0,0,0,0.08); padding: 0.1rem 0.5rem;
+                      border-radius: 99px; font-size: 0.75rem; }
+        .tab.active .count { background: rgba(255,255,255,0.2); }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+        .card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+                     gap: 1rem; }
+        .card { background: #fff; border-radius: 12px; box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+                overflow: hidden; transition: transform 0.15s, box-shadow 0.2s; }
+        .card:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(0,0,0,0.08); }
+        .card-top { height: 4px; }
+        .card-body { padding: 1.25rem; }
+        .card-title { font-size: 0.95rem; font-weight: 600; margin-bottom: 0.5rem;
+                      overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .card-meta { display: flex; align-items: center; gap: 0.5rem;
+                     flex-wrap: wrap; margin-bottom: 0.75rem; }
+        .tag { display: inline-block; border-radius: 99px; padding: 0.2rem 0.7rem;
+               font-size: 0.75rem; font-weight: 500; }
+        .tag-trab { background: #fff3cd; color: #856404; }
+        .tag-penal { background: #f8d7da; color: #721c24; }
+        .tag-civil { background: #d1ecf1; color: #0c5460; }
+        .tag-trib { background: #d4edda; color: #155724; }
+        .tag-empr { background: #e8d5f5; color: #5a2d82; }
+        .tag-fami { background: #fce4ec; color: #880e4f; }
+        .tag-cons { background: #cce5ff; color: #004085; }
+        .tag-regu { background: #e2e3e5; color: #383d41; }
+        .tag-admi { background: #fdebd0; color: #7b4a12; }
+        .tag-outro, .tag-sem { background: #e9ecef; color: #495057; }
+        .tag-erro { background: #f8d7da; color: #721c24; font-weight: 600; }
+        .card-date { font-size: 0.8rem; color: #adb5bd; }
+        .card-actions { display: flex; gap: 0.5rem; margin-top: 0.5rem; }
+        .btn { display: inline-flex; align-items: center; gap: 0.4rem;
+               padding: 0.4rem 1rem; border-radius: 8px; text-decoration: none;
+               font-size: 0.82rem; font-weight: 500; border: none; cursor: pointer;
+               transition: all 0.15s; }
+        .btn-primary { background: #4361ee; color: #fff; }
+        .btn-primary:hover { background: #3451d1; }
+        .btn-success { background: #06d6a0; color: #fff; }
+        .btn-success:hover { background: #05b88a; }
+        .btn-outline { background: transparent; color: #6c757d; border: 1px solid #dee2e6; }
+        .btn-outline:hover { background: #f8f9fa; border-color: #ced4da; }
+        .btn-sm { padding: 0.3rem 0.75rem; font-size: 0.78rem; }
+        .erro-banner { background: #f8d7da; color: #721c24; padding: 0.5rem 0.75rem;
+                       font-size: 0.78rem; border-radius: 6px; margin-bottom: 0.5rem;
+                       display: flex; align-items: center; gap: 0.4rem; }
+        .empty { text-align: center; padding: 3rem 1rem; color: #adb5bd; grid-column: 1 / -1; }
+        .empty svg { width: 48px; height: 48px; margin-bottom: 0.75rem; opacity: 0.4; }
+        .empty p { font-size: 0.9rem; }
+        .loading { text-align: center; padding: 2rem; color: #adb5bd; grid-column: 1 / -1; }
+        .loading::after { content: ''; display: inline-block; width: 1.2rem; height: 1.2rem;
+                          border: 2px solid #dee2e6; border-top-color: #4361ee;
+                          border-radius: 50%; animation: spin 0.6s linear infinite;
+                          margin-left: 0.5rem; vertical-align: middle; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        @media (max-width: 600px) {
+            .container { padding: 1rem; }
+            .card-grid { grid-template-columns: 1fr; }
+            .tabs { overflow-x: auto; }
+        }
+        .upload-zone { background: #fff; border: 2px dashed #d0d5dd; border-radius: 12px;
+                        padding: 1.5rem; text-align: center; margin-bottom: 1.5rem;
+                        transition: all 0.2s; cursor: pointer; }
+        .upload-zone:hover, .upload-zone.dragover { border-color: #4361ee;
+                     background: #f8f9ff; }
+        .upload-zone.has-file { border-color: #06d6a0; background: #f0fdf9; }
+        .upload-zone input[type=file] { display: none; }
+        .upload-zone .icon { font-size: 2rem; margin-bottom: 0.25rem; }
+        .upload-zone p { color: #6c757d; font-size: 0.9rem; }
+        .upload-zone p strong { color: #1a1a2e; }
+        .upload-row { display: flex; gap: 0.75rem; align-items: center;
+                      flex-wrap: wrap; margin-top: 1rem; }
+        .upload-row select { padding: 0.5rem 0.75rem; border: 1px solid #e2e8f0;
+                             border-radius: 8px; font-size: 0.85rem; background: #fff;
+                             flex: 1; min-width: 160px; }
+        .upload-row .file-name { font-size: 0.85rem; color: #4361ee; font-weight: 500;
+                                 flex: 1; text-align: left; overflow: hidden;
+                                 text-overflow: ellipsis; white-space: nowrap; }
+        .btn-upload { background: #4361ee; color: #fff; padding: 0.55rem 1.5rem;
+                      border: none; border-radius: 8px; font-size: 0.88rem;
+                      font-weight: 600; cursor: pointer; transition: 0.15s;
+                      display: inline-flex; align-items: center; gap: 0.4rem; }
+        .btn-upload:hover { background: #3451d1; }
+        .btn-upload:disabled { background: #cbd5e0; cursor: not-allowed; }
+        .upload-status { margin-top: 0.75rem; padding: 0.5rem 1rem; border-radius: 8px;
+                         font-size: 0.85rem; display: none; }
+        .upload-status.ok { background: #d4edda; color: #155724; display: block; }
+        .upload-status.erro { background: #f8d7da; color: #721c24; display: block; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>
+                <svg viewBox="0 0 24 24" fill="none" stroke="#4361ee" stroke-width="2">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                    <polyline points="14 2 14 8 20 8"/>
+                    <line x1="16" y1="13" x2="8" y2="13"/>
+                    <line x1="16" y1="17" x2="8" y2="17"/>
+                    <polyline points="10 9 9 9 8 9"/>
+                </svg>
+                Gestão de Documentos Jurídicos
+            </h1>
+            <p>Sistema de triagem inteligente com IA</p>
+        </div>
+
+        <div class="upload-zone" id="uploadZone">
+            <div class="icon">&#128196;</div>
+            <p><strong>Clique aqui</strong> ou arraste um PDF para enviar</p>
+            <input type="file" id="fileInput" accept=".pdf">
+            <div class="upload-row" id="uploadRow" style="display:none;">
+                <span class="file-name" id="fileName"></span>
+                <select id="temaSelect">
+                    <option value="auto">Classificar automaticamente (IA)</option>
+                    <option value="Trabalhista">Trabalhista</option>
+                    <option value="Penal">Penal</option>
+                    <option value="Civil">Civil</option>
+                    <option value="Tributário">Tributário</option>
+                    <option value="Empresarial">Empresarial</option>
+                    <option value="Família">Família</option>
+                    <option value="Consumidor">Consumidor</option>
+                    <option value="Regulatório">Regulatório</option>
+                    <option value="Administrativo">Administrativo</option>
+                    <option value="Outro">Outro</option>
+                </select>
+                <button class="btn-upload" id="btnUpload" onclick="enviarArquivo()">
+                    Enviar
+                </button>
+            </div>
+            <div class="upload-status" id="uploadStatus"></div>
+        </div>
+
+        <div class="tabs">
+            <button class="tab active" data-tab="pendentes">
+                Pendentes <span class="count" id="count-pendentes">0</span>
+            </button>
+            <button class="tab" data-tab="concluidos">
+                Concluídos <span class="count" id="count-concluidos">0</span>
+            </button>
+        </div>
+
+        <div class="tab-content active" id="tab-pendentes">
+            <div class="card-grid" id="grid-pendentes">
+                <div class="loading">Carregando documentos...</div>
+            </div>
+        </div>
+
+        <div class="tab-content" id="tab-concluidos">
+            <div class="card-grid" id="grid-concluidos">
+                <div class="loading">Carregando documentos...</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function tagClass(tema) {
+            const map = {
+                'Trabalhista': 'tag-trab', 'Penal': 'tag-penal', 'Civil': 'tag-civil',
+                'Tributário': 'tag-trib', 'Empresarial': 'tag-empr', 'Família': 'tag-fami',
+                'Consumidor': 'tag-cons', 'Regulatório': 'tag-regu',
+                'Administrativo': 'tag-admi', 'Outro': 'tag-outro',
+                'Sem_Classificacao': 'tag-sem'
+            };
+            return map[tema] || 'tag-outro';
+        }
+
+        function formatDate(d) {
+            if (!d) return '-';
+            const dt = new Date(d + 'Z');
+            return dt.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit',
+                   year: 'numeric', hour: '2-digit', minute: '2-digit' });
+        }
+
+        function renderCards(docs, gridId, dateKey) {
+            const grid = document.getElementById(gridId);
+            if (!docs.length) {
+                grid.innerHTML = '<div class="empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><polyline points="13 2 13 9 20 9"/></svg><p>Nenhum documento encontrado</p></div>';
+                return;
+            }
+            grid.innerHTML = docs.map(d => {
+                const hasErro = d.erro && d.erro.length > 0;
+                const topColor = hasErro ? '#e74c3c' : (d.tema === 'Sem_Classificacao' ? '#f39c12' : '#4361ee');
+                return `
+                    <div class="card">
+                        <div class="card-top" style="background:${topColor}"></div>
+                        <div class="card-body">
+                            ${hasErro ? `<div class="erro-banner">&#9888; ${d.erro}</div>` : ''}
+                            <div class="card-title" title="${d.nome_arquivo}">${d.nome_arquivo}</div>
+                            <div class="card-meta">
+                                <span class="tag ${tagClass(d.tema)}">${d.tema}</span>
+                                <span class="card-date">${formatDate(d[dateKey])}</span>
+                            </div>
+                            <div class="card-actions">
+                                <a class="btn btn-primary btn-sm" href="/documento/${d.id}/view">Visualizar</a>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        document.querySelectorAll('.tab').forEach(tab => {
+            tab.addEventListener('click', function() {
+                document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+                document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+                this.classList.add('active');
+                document.getElementById('tab-' + this.dataset.tab).classList.add('active');
+            });
+        });
+
+        const zone = document.getElementById('uploadZone');
+        const fileInput = document.getElementById('fileInput');
+        const uploadRow = document.getElementById('uploadRow');
+        const fileName = document.getElementById('fileName');
+
+        zone.addEventListener('click', () => fileInput.click());
+
+        zone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            zone.classList.add('dragover');
+        });
+        zone.addEventListener('dragleave', () => {
+            zone.classList.remove('dragover');
+        });
+        zone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            zone.classList.remove('dragover');
+            if (e.dataTransfer.files.length > 0) {
+                fileInput.files = e.dataTransfer.files;
+                mostrarArquivo();
+            }
+        });
+
+        fileInput.addEventListener('change', mostrarArquivo);
+
+        function mostrarArquivo() {
+            const file = fileInput.files[0];
+            if (!file) return;
+            if (!file.name.toLowerCase().endsWith('.pdf')) {
+                const st = document.getElementById('uploadStatus');
+                st.className = 'upload-status erro';
+                st.textContent = 'Apenas arquivos PDF são aceitos.';
+                return;
+            }
+            fileName.textContent = file.name;
+            uploadRow.style.display = 'flex';
+            document.getElementById('uploadStatus').className = 'upload-status';
+        }
+
+        async function enviarArquivo() {
+            const file = fileInput.files[0];
+            if (!file) return;
+            const tema = document.getElementById('temaSelect').value;
+            const btn = document.getElementById('btnUpload');
+            const st = document.getElementById('uploadStatus');
+            btn.disabled = true;
+            btn.textContent = 'Enviando...';
+            st.className = 'upload-status';
+            try {
+                const fd = new FormData();
+                fd.append('arquivo', file);
+                fd.append('tema', tema);
+                const r = await fetch('/upload', { method: 'POST', body: fd });
+                const data = await r.json();
+                if (r.ok) {
+                    st.className = 'upload-status ok';
+                    st.textContent = 'Documento enviado com sucesso! Tema: ' + data.tema;
+                    uploadRow.style.display = 'none';
+                    fileInput.value = '';
+                    carregar();
+                } else {
+                    st.className = 'upload-status erro';
+                    st.textContent = data.erro || 'Erro ao enviar.';
+                }
+            } catch (e) {
+                st.className = 'upload-status erro';
+                st.textContent = 'Erro de conexão.';
+            }
+            btn.disabled = false;
+            btn.textContent = 'Enviar';
+        }
+
+        function carregar() {
+            fetch('/documentos').then(r => r.json()).then(data => {
+                document.getElementById('count-pendentes').textContent = data.length;
+                renderCards(data, 'grid-pendentes', 'criado_em');
+            }).catch(() => {
+                document.getElementById('grid-pendentes').innerHTML =
+                    '<div class="empty"><p>Erro ao carregar documentos</p></div>';
+            });
+            fetch('/concluidos').then(r => r.json()).then(data => {
+                document.getElementById('count-concluidos').textContent = data.length;
+                renderCards(data, 'grid-concluidos', 'concluido_em');
+            }).catch(() => {});
+        }
+
+        carregar();
+        setInterval(carregar, 5000);
+    </script>
+</body>
+</html>

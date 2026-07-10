@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ doc.nome_arquivo }} — Gestao de Documentos</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', system-ui, sans-serif; background: #f0f2f5;
+               color: #1a1a2e; height: 100vh; display: flex; flex-direction: column; }
+        .topbar { background: #1a1a2e; color: #fff; padding: 0.7rem 1.5rem;
+                  display: flex; align-items: center; gap: 1rem; font-size: 0.9rem; flex-shrink: 0; }
+        .topbar a { color: #90a0ff; text-decoration: none; display: flex; align-items: center; gap: 0.3rem; }
+        .topbar a:hover { text-decoration: underline; }
+        .topbar .sep { color: #4a4a6a; }
+        .topbar h2 { flex: 1; font-size: 0.95rem; font-weight: 500;
+                     overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .tag { display: inline-block; border-radius: 99px; padding: 0.15rem 0.6rem;
+               font-size: 0.72rem; font-weight: 500; }
+        .tag-trab { background: #fff3cd; color: #856404; }
+        .tag-penal { background: #f8d7da; color: #721c24; }
+        .tag-civil { background: #d1ecf1; color: #0c5460; }
+        .tag-trib { background: #d4edda; color: #155724; }
+        .tag-empr { background: #e8d5f5; color: #5a2d82; }
+        .tag-fami { background: #fce4ec; color: #880e4f; }
+        .tag-cons { background: #cce5ff; color: #004085; }
+        .tag-regu { background: #e2e3e5; color: #383d41; }
+        .tag-admi { background: #fdebd0; color: #7b4a12; }
+        .tag-outro, .tag-sem { background: #e9ecef; color: #495057; }
+        .split { display: flex; flex: 1; min-height: 0; }
+        .panel { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+        .panel-header { padding: 0.6rem 1rem; background: #fff; font-size: 0.78rem;
+                        font-weight: 600; text-transform: uppercase; letter-spacing: 0.4px;
+                        color: #6c757d; border-bottom: 1px solid #e9ecef; }
+        .panel-body { flex: 1; overflow-y: auto; background: #fff; }
+        .pdf-frame { width: 100%; height: 100%; border: none; }
+        .resumo-panel { padding: 1.5rem; }
+        .resumo-text { line-height: 1.7; font-size: 0.92rem; white-space: pre-wrap; color: #2d3748; }
+        .texto-fallback { line-height: 1.6; font-size: 0.85rem; white-space: pre-wrap;
+                          color: #6c757d; font-family: Consolas, monospace;
+                          padding: 1rem; background: #f8f9fa; border-radius: 8px;
+                          max-height: 400px; overflow-y: auto; }
+        .erro-card { background: #fff5f5; border: 1px solid #fed7d7; border-radius: 10px;
+                     padding: 1rem; margin-bottom: 1rem; }
+        .erro-card h3 { color: #e53e3e; font-size: 0.9rem; margin-bottom: 0.4rem; }
+        .erro-card p { color: #742a2a; font-size: 0.85rem; }
+        .btn { display: inline-flex; align-items: center; gap: 0.4rem;
+               padding: 0.6rem 1.4rem; border-radius: 8px; border: none;
+               font-size: 0.88rem; font-weight: 600; cursor: pointer; transition: all 0.15s; }
+        .btn-success { background: #06d6a0; color: #fff; }
+        .btn-success:hover { background: #05b88a; }
+        .btn-success:disabled { background: #cbd5e0; cursor: not-allowed; }
+        .btn-primary { background: #4361ee; color: #fff; }
+        .btn-primary:hover { background: #3451d1; }
+        .actions { display: flex; gap: 0.75rem; align-items: center;
+                   flex-wrap: wrap; margin-top: 1.5rem; padding-top: 1rem;
+                   border-top: 1px solid #e9ecef; }
+        .msg { padding: 0.7rem 1rem; border-radius: 8px; font-size: 0.85rem; display: none; width: 100%; }
+        .msg.ok { background: #d4edda; color: #155724; display: block; }
+        .msg.erro { background: #f8d7da; color: #721c24; display: block; }
+        select.reclass-select { padding: 0.5rem 0.75rem; border: 1px solid #e2e8f0;
+                                border-radius: 8px; font-size: 0.85rem; background: #fff; }
+        .doctabs { display: flex; gap: 0; background: #f8f9fa; border-radius: 8px;
+                   overflow: hidden; margin-bottom: 1rem; }
+        .doctab { padding: 0.4rem 1rem; font-size: 0.8rem; cursor: pointer;
+                  border: none; background: transparent; color: #6c757d; transition: 0.15s; }
+        .doctab.active { background: #fff; color: #1a1a2e; font-weight: 600;
+                         box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+        .doctab-content { display: none; }
+        .doctab-content.active { display: block; }
+        @media (max-width: 800px) {
+            .split { flex-direction: column; }
+            .panel { max-height: 50vh; }
+        }
+    </style>
+</head>
+<body>
+    <div class="topbar">
+        <a href="/">&larr; Voltar</a>
+        <span class="sep">|</span>
+        <h2>{{ doc.nome_arquivo }}</h2>
+        {% set s = doc.tema.lower().replace('_','')[:4] %}
+        <span class="tag tag-{{ 'trab' if s == 'trab' else 'penal' if s == 'pena' else 'civil' if s == 'civi' else 'trib' if s == 'trib' else 'empr' if s == 'empr' else 'fami' if s == 'fami' else 'cons' if s == 'cons' else 'regu' if s == 'regu' else 'admi' if s == 'admi' else 'outro' }}">{{ doc.tema }}</span>
+        {% if doc.erro %}
+        <span class="tag" style="background:#f8d7da;color:#721c24;">&#9888; Erro</span>
+        {% endif %}
+    </div>
+
+    <div class="split">
+        <div class="panel">
+            <div class="panel-header"><span>Documento</span></div>
+            <div class="panel-body">
+                <div class="doctabs">
+                    <button class="doctab active" onclick="switchDocTab('pdf',this)">PDF</button>
+                    <button class="doctab" onclick="switchDocTab('texto',this)">Texto Extraido</button>
+                </div>
+                <div class="doctab-content active" id="doc-pdf">
+                    <iframe class="pdf-frame" src="/documento/{{ doc.id }}/pdf"></iframe>
+                </div>
+                <div class="doctab-content" id="doc-texto">
+                    <div class="resumo-panel">
+                        <div class="texto-fallback">{{ doc.texto_extraido or 'Nenhum texto extraido disponivel.' }}</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="panel" style="border-left: 2px solid #e9ecef;">
+            <div class="panel-header"><span>Resumo da IA</span></div>
+            <div class="panel-body">
+                <div class="resumo-panel">
+                    {% if doc.erro %}
+                    <div class="erro-card">
+                        <h3>&#9888; Erro na classificacao automatica</h3>
+                        <p>{{ doc.erro }}</p>
+                    </div>
+                    {% endif %}
+                    <div class="resumo-text">{{ doc.resumo or 'Nenhum resumo disponivel.' }}</div>
+
+                    {% if doc.status == 'pendente' %}
+                    <div class="actions">
+                        <button class="btn btn-success" id="btnConcluir" onclick="concluir({{ doc.id }})">
+                            Marcar como Lido
+                        </button>
+                        {% if doc.erro or doc.tema == 'Sem_Classificacao' %}
+                        <div style="display:flex;align-items:center;gap:0.5rem;flex:1;">
+                            <select class="reclass-select" id="temaSelect">
+                                <option value="">Reclassificar tema...</option>
+                                <option value="Trabalhista">Trabalhista</option>
+                                <option value="Penal">Penal</option>
+                                <option value="Civil">Civil</option>
+                                <option value="Tributario">Tributario</option>
+                                <option value="Empresarial">Empresarial</option>
+                                <option value="Familia">Familia</option>
+                                <option value="Consumidor">Consumidor</option>
+                                <option value="Regulatorio">Regulatorio</option>
+                                <option value="Administrativo">Administrativo</option>
+                                <option value="Outro">Outro</option>
+                            </select>
+                            <button class="btn btn-primary" onclick="reclassificar({{ doc.id }})">Aplicar</button>
+                        </div>
+                        {% endif %}
+                        <div id="msg"></div>
+                    </div>
+                    {% else %}
+                    <div class="msg ok" style="display:block;margin-top:1rem;">
+                        Documento concluido em {{ doc.concluido_em }}
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function switchDocTab(name, btn) {
+            document.querySelectorAll('.doctab').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.doctab-content').forEach(t => t.classList.remove('active'));
+            btn.classList.add('active');
+            document.getElementById('doc-' + name).classList.add('active');
+        }
+        async function concluir(id) {
+            const btn = document.getElementById('btnConcluir');
+            const msg = document.getElementById('msg');
+            btn.disabled = true; btn.textContent = 'Concluindo...';
+            try {
+                const r = await fetch('/documento/' + id + '/concluir', { method: 'POST' });
+                if (r.ok) {
+                    msg.className = 'msg ok';
+                    msg.textContent = 'Documento concluido! Redirecionando...';
+                    setTimeout(() => window.location.href = '/', 1200);
+                } else {
+                    const data = await r.json();
+                    msg.className = 'msg erro'; msg.textContent = data.erro || 'Erro ao concluir.';
+                    btn.disabled = false; btn.textContent = 'Marcar como Lido';
+                }
+            } catch (e) {
+                msg.className = 'msg erro'; msg.textContent = 'Erro de conexao.';
+                btn.disabled = false; btn.textContent = 'Marcar como Lido';
+            }
+        }
+        async function reclassificar(id) {
+            const select = document.getElementById('temaSelect');
+            const msg = document.getElementById('msg');
+            const tema = select.value;
+            if (!tema) { msg.className = 'msg erro'; msg.textContent = 'Selecione um tema.'; return; }
+            try {
+                const r = await fetch('/documento/' + id + '/reclassificar', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body: 'tema=' + encodeURIComponent(tema)
+                });
+                if (r.ok) {
+                    msg.className = 'msg ok';
+                    msg.textContent = 'Tema atualizado para: ' + tema + '. Recarregando...';
+                    setTimeout(() => location.reload(), 1000);
+                } else {
+                    const data = await r.json();
+                    msg.className = 'msg erro'; msg.textContent = data.erro || 'Erro ao reclassificar.';
+                }
+            } catch (e) {
+                msg.className = 'msg erro'; msg.textContent = 'Erro de conexao.';
+            }
+        }
+    </script>
+</body>
+</html>
